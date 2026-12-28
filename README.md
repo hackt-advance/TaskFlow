@@ -10,6 +10,16 @@ A small Java REST API that demonstrates:
 
 The project uses only the Java standard library so it can run with a plain JDK.
 
+## Architecture
+
+The API is organized into three layers:
+
+- `controller/TaskController` handles HTTP requests and responses.
+- `service/TaskService` validates task requests and coordinates task operations.
+- `repository/TaskRepository` stores and retrieves tasks.
+
+The application bootstrap, task models, validation rules, and HTTP/JSON helpers remain in the base `com.example.tasktracker` package.
+
 ## Features
 
 - `GET /health` returns service status
