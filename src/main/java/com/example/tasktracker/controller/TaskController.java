@@ -1,5 +1,11 @@
-package com.example.tasktracker;
+package com.example.tasktracker.controller;
 
+import com.example.tasktracker.JsonUtils;
+import com.example.tasktracker.ResponseUtils;
+import com.example.tasktracker.Task;
+import com.example.tasktracker.TaskRequest;
+import com.example.tasktracker.ValidationException;
+import com.example.tasktracker.service.TaskService;
 import com.sun.net.httpserver.HttpExchange;
 import java.io.IOException;
 import java.net.HttpURLConnection;
@@ -7,11 +13,11 @@ import java.util.Map;
 import java.util.Optional;
 
 public class TaskController {
-    private final TaskRepository repository;
+    private final TaskService service;
     private final String homepageHtml;
 
-    public TaskController(TaskRepository repository) {
-        this.repository = repository;
+    public TaskController(TaskService service) {
+        this.service = service;
         this.homepageHtml = buildHomepage();
     }
 
@@ -58,14 +64,14 @@ public class TaskController {
     private void handleCollection(HttpExchange exchange, String method) throws IOException {
         if ("GET".equalsIgnoreCase(method)) {
             ResponseUtils.sendJson(exchange, HttpURLConnection.HTTP_OK,
-                    JsonUtils.toTaskListJson(repository.findAll()));
+                    JsonUtils.toTaskListJson(service.findAll()));
             return;
         }
 
         if ("POST".equalsIgnoreCase(method)) {
             try {
-                TaskRequest request = parseAndValidate(exchange);
-                Task created = repository.create(request);
+                TaskRequest request = parseRequest(exchange);
+                Task created = service.create(request);
                 ResponseUtils.sendJson(exchange, HttpURLConnection.HTTP_CREATED,
                         JsonUtils.toTaskJson(created));
             } catch (ValidationException exception) {
@@ -90,7 +96,7 @@ public class TaskController {
         }
 
         if ("GET".equalsIgnoreCase(method)) {
-            Optional<Task> task = repository.findById(id);
+            Optional<Task> task = service.findById(id);
             if (task.isEmpty()) {
                 ResponseUtils.sendJson(exchange, HttpURLConnection.HTTP_NOT_FOUND,
                         JsonUtils.toErrorJson("Task not found"));
@@ -103,8 +109,8 @@ public class TaskController {
 
         if ("PUT".equalsIgnoreCase(method)) {
             try {
-                TaskRequest request = parseAndValidate(exchange);
-                Optional<Task> updated = repository.update(id, request);
+                TaskRequest request = parseRequest(exchange);
+                Optional<Task> updated = service.update(id, request);
                 if (updated.isEmpty()) {
                     ResponseUtils.sendJson(exchange, HttpURLConnection.HTTP_NOT_FOUND,
                             JsonUtils.toErrorJson("Task not found"));
@@ -123,7 +129,7 @@ public class TaskController {
         }
 
         if ("DELETE".equalsIgnoreCase(method)) {
-            boolean deleted = repository.delete(id);
+            boolean deleted = service.delete(id);
             if (!deleted) {
                 ResponseUtils.sendJson(exchange, HttpURLConnection.HTTP_NOT_FOUND,
                         JsonUtils.toErrorJson("Task not found"));
@@ -138,17 +144,15 @@ public class TaskController {
                 "{\"error\":\"Method not allowed\"}");
     }
 
-    private TaskRequest parseAndValidate(HttpExchange exchange) throws IOException, ValidationException {
+    private TaskRequest parseRequest(HttpExchange exchange) throws IOException {
         String body = ResponseUtils.readBody(exchange);
         Map<String, String> values = JsonUtils.parseFlatJson(body);
-        TaskRequest request = new TaskRequest(
+        return new TaskRequest(
                 values.get("title"),
                 values.get("description"),
                 values.get("priority"),
                 values.get("dueDate")
         );
-        TaskValidator.validate(request);
-        return request;
     }
 
     private String buildHomepage() {
